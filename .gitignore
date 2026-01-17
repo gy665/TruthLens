@@ -1,0 +1,14 @@
+# Environnements
+venv/
+node_modules/
+__pycache__/
+
+# Fichiers Systèmes
+.DS_Store
+
+# Données (TROP LOURD pour Git)
+data/
+mlruns/
+
+# Fichiers de configuration sensibles
+.env
