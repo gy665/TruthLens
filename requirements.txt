@@ -13,3 +13,5 @@ mlflow>=2.5.0
 python-dotenv>=1.0.0
 pytest>=7.4.0
 httpx>=0.24.0pip in
+yt-dlp>=2023.0.0
+mediapipe>=0.10.32
