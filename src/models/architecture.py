@@ -11,7 +11,7 @@ class DeepFakeDetector(nn.Module):
         """
         super(DeepFakeDetector, self).__init__()
 
-        print(f"🏗️ Chargement du modèle : {model_name}...")
+        print(f"[INFO] Chargement du modele : {model_name}...")
         # cette partie conse sur l'optimisation du modele
 
         #num_classes=0 ebnleve la derniere couche de classification par defaut 
@@ -45,7 +45,7 @@ class DeepFakeDetector(nn.Module):
     
 if __name__ == "__main__":
 
-    print("🧪 Test de l'architecture DeepFakeDetector...")
+    print("[TEST] Test de l'architecture DeepFakeDetector...")
     # creation du modele
     model = DeepFakeDetector(pretrained=False) #test rapide pour gangne de temps ou lieu de telecharger les featurs
     #creation d'une fausse image 
@@ -55,6 +55,6 @@ if __name__ == "__main__":
 
     output = model(dummy_input) 
 
-    print(f"\n✅ Succès ! Taille de sortie : {output.shape}")
+    print(f"\n[OK] Succes ! Taille de sortie : {output.shape}")
     print(f"Valeurs prédites (Hasard) : \n{output.detach().numpy()}")
     print("\nLe modèle est prêt à être entraîné !")
