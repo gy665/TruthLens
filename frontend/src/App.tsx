@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import axios from 'axios'
-import { Upload, FileVideo, AlertTriangle, CheckCircle, BarChart3, ShieldCheck, Download, History, LayoutDashboard, Globe, Link as LinkIcon, LogOut, Lock } from 'lucide-react'
+import { Upload, FileVideo, AlertTriangle, CheckCircle, ShieldCheck, Download, History, LayoutDashboard, Globe, Link as LinkIcon, LogOut, Lock, Sparkles } from 'lucide-react'
 
 // --- TYPES ---
 interface AnalysisResult {
@@ -22,6 +22,35 @@ interface HistoryItem {
   confidence: string
 }
 
+interface HumanGenerationResult {
+  prompt: string
+  image_base64: string
+  provider: string
+}
+
+interface GenderSwapResult {
+  message: string
+  target_gender: string
+  frames_processed: number
+  faces_detected_total: number
+  engine?: string
+  video_codec?: string
+  warnings?: string[]
+  output_video_url: string
+  output_filename: string
+}
+
+interface HumanFeatureForm {
+  gender: string
+  age_group: string
+  skin_tone: string
+  hair_style: string
+  hair_color: string
+  eye_color: string
+  expression: string
+  background: string
+}
+
 function App() {
   // --- ÉTATS AUTHENTIFICATION ---
   const [isLoggedIn, setIsLoggedIn] = useState(false)
@@ -29,13 +58,27 @@ function App() {
 
   // --- ÉTATS NAVIGATION ---
   const [activeTab, setActiveTab] = useState('dashboard')
-  const [uploadMode, setUploadMode] = useState<'file' | 'url'>('file')
+  const [uploadMode, setUploadMode] = useState<'file' | 'url' | 'generate' | 'genderSwap'>('file')
 
   // --- ÉTATS ANALYSE ---
   const [file, setFile] = useState<File | null>(null)
   const [urlInput, setUrlInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<AnalysisResult | null>(null)
+  const [generatedResult, setGeneratedResult] = useState<HumanGenerationResult | null>(null)
+  const [swapFile, setSwapFile] = useState<File | null>(null)
+  const [swapTargetGender, setSwapTargetGender] = useState<'female' | 'male'>('female')
+  const [swapResult, setSwapResult] = useState<GenderSwapResult | null>(null)
+  const [humanFeatures, setHumanFeatures] = useState<HumanFeatureForm>({
+    gender: 'woman',
+    age_group: 'young adult',
+    skin_tone: 'medium',
+    hair_style: 'wavy',
+    hair_color: 'brown',
+    eye_color: 'brown',
+    expression: 'neutral',
+    background: 'studio lighting'
+  })
   
   // --- ÉTAT HISTORIQUE ---
   const [history, setHistory] = useState<HistoryItem[]>([])
@@ -71,6 +114,17 @@ function App() {
     if (event.target.files && event.target.files[0]) {
       setFile(event.target.files[0])
       setResult(null)
+      setGeneratedResult(null)
+      setSwapResult(null)
+    }
+  }
+
+  const handleSwapFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files && event.target.files[0]) {
+      setSwapFile(event.target.files[0])
+      setSwapResult(null)
+      setResult(null)
+      setGeneratedResult(null)
     }
   }
 
@@ -78,6 +132,8 @@ function App() {
     if (!file) return
     setLoading(true)
     setResult(null)
+    setGeneratedResult(null)
+    setSwapResult(null)
     const formData = new FormData()
     formData.append('file', file)
 
@@ -101,6 +157,8 @@ function App() {
     if (!urlInput) return
     setLoading(true)
     setResult(null)
+    setGeneratedResult(null)
+    setSwapResult(null)
     try {
       const response = await axios.post('http://127.0.0.1:8000/api/v1/predict-url', { url: urlInput }, {timeout: 300000 })
       if (response.data.error) {
@@ -110,6 +168,42 @@ function App() {
       setResult(response.data)
     } catch (err) {
       alert("Erreur lors du téléchargement de la vidéo. Vérifiez le lien.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleGenerateHuman = async () => {
+    setLoading(true)
+    setResult(null)
+    setGeneratedResult(null)
+    setSwapResult(null)
+    try {
+      const response = await axios.post('http://127.0.0.1:8000/api/v1/generate-human', humanFeatures, { timeout: 120000 })
+      setGeneratedResult(response.data)
+    } catch (err) {
+      console.error(err)
+      alert("Erreur lors de la génération IA de l'image.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleGenderSwap = async () => {
+    if (!swapFile) return
+    setLoading(true)
+    setSwapResult(null)
+    setResult(null)
+    setGeneratedResult(null)
+    try {
+      const formData = new FormData()
+      formData.append('file', swapFile)
+      formData.append('target_gender', swapTargetGender)
+      const response = await axios.post('http://127.0.0.1:8000/api/v1/generate', formData, { timeout: 300000 })
+      setSwapResult(response.data)
+    } catch (err) {
+      console.error(err)
+      alert("Erreur lors du gender swap video.")
     } finally {
       setLoading(false)
     }
@@ -208,6 +302,12 @@ function App() {
                   <button onClick={() => setUploadMode('url')} className={`flex-1 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-all ${uploadMode === 'url' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:bg-slate-800'}`}>
                       <Globe size={18} /> Lien Web (URL)
                   </button>
+                  <button onClick={() => setUploadMode('generate')} className={`flex-1 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-all ${uploadMode === 'generate' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:bg-slate-800'}`}>
+                      <Sparkles size={18} /> Générer un humain IA
+                  </button>
+                  <button onClick={() => setUploadMode('genderSwap')} className={`flex-1 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-all ${uploadMode === 'genderSwap' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:bg-slate-800'}`}>
+                      <FileVideo size={18} /> Gender Swap Video
+                  </button>
               </div>
 
               {/* Mode Fichier */}
@@ -242,6 +342,86 @@ function App() {
                   </div>
               )}
 
+              {/* Mode Génération IA */}
+              {uploadMode === 'generate' && (
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl animate-in fade-in zoom-in duration-300">
+                  <h3 className="text-lg font-semibold text-white mb-6">Créez un portrait humain avec des caractéristiques personnalisées</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <select value={humanFeatures.gender} onChange={(e) => setHumanFeatures((prev) => ({ ...prev, gender: e.target.value }))} className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white">
+                      <option value="woman">Femme</option>
+                      <option value="man">Homme</option>
+                    </select>
+                    <select value={humanFeatures.age_group} onChange={(e) => setHumanFeatures((prev) => ({ ...prev, age_group: e.target.value }))} className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white">
+                      <option value="young adult">Jeune adulte</option>
+                      <option value="adult">Adulte</option>
+                      <option value="middle-aged">Age moyen</option>
+                    </select>
+                    <select value={humanFeatures.skin_tone} onChange={(e) => setHumanFeatures((prev) => ({ ...prev, skin_tone: e.target.value }))} className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white">
+                      <option value="fair">Peau claire</option>
+                      <option value="medium">Peau medium</option>
+                      <option value="tan">Peau mate</option>
+                      <option value="dark">Peau foncee</option>
+                    </select>
+                    <select value={humanFeatures.hair_style} onChange={(e) => setHumanFeatures((prev) => ({ ...prev, hair_style: e.target.value }))} className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white">
+                      <option value="straight">Cheveux lisses</option>
+                      <option value="wavy">Cheveux ondules</option>
+                      <option value="curly">Cheveux boucles</option>
+                      <option value="short">Cheveux courts</option>
+                      <option value="long">Cheveux longs</option>
+                    </select>
+                    <select value={humanFeatures.hair_color} onChange={(e) => setHumanFeatures((prev) => ({ ...prev, hair_color: e.target.value }))} className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white">
+                      <option value="black">Noir</option>
+                      <option value="brown">Brun</option>
+                      <option value="blonde">Blond</option>
+                      <option value="red">Roux</option>
+                      <option value="gray">Gris</option>
+                    </select>
+                    <select value={humanFeatures.eye_color} onChange={(e) => setHumanFeatures((prev) => ({ ...prev, eye_color: e.target.value }))} className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white">
+                      <option value="brown">Marron</option>
+                      <option value="blue">Bleu</option>
+                      <option value="green">Vert</option>
+                      <option value="hazel">Noisette</option>
+                    </select>
+                    <select value={humanFeatures.expression} onChange={(e) => setHumanFeatures((prev) => ({ ...prev, expression: e.target.value }))} className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white">
+                      <option value="neutral">Neutre</option>
+                      <option value="smiling">Souriant</option>
+                      <option value="serious">Serieux</option>
+                    </select>
+                    <input type="text" value={humanFeatures.background} onChange={(e) => setHumanFeatures((prev) => ({ ...prev, background: e.target.value }))} placeholder="Fond (ex: city street, sunset beach...)" className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder:text-slate-500" />
+                  </div>
+                  <button onClick={handleGenerateHuman} disabled={loading} className={`w-full mt-6 py-4 rounded-xl font-bold text-lg shadow-lg flex items-center justify-center gap-2 ${loading ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-500 hover:to-indigo-500 text-white transform hover:scale-[1.01] transition-all'}`}>
+                    {loading ? <>Generation en cours...</> : <>Generer l'image <Sparkles size={20} /></>}
+                  </button>
+                </div>
+              )}
+
+              {uploadMode === 'genderSwap' && (
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl animate-in fade-in zoom-in duration-300">
+                  <h3 className="text-lg font-semibold text-white mb-6">Filtre Gender Swap sur video</h3>
+                  <div className="space-y-4">
+                    <div className="border-2 border-dashed border-slate-700 rounded-xl p-8 flex flex-col items-center justify-center bg-slate-900/50 hover:bg-slate-800/50 transition cursor-pointer relative">
+                      <input type="file" accept=".mp4,.mov,.avi,.mkv" onChange={handleSwapFileChange} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                      <FileVideo className="w-12 h-12 text-fuchsia-500 mb-4" />
+                      <p className="text-lg font-medium text-white">Choisir une video pour gender swap</p>
+                      <p className="text-sm text-slate-500 mt-2">MP4, MOV, AVI, MKV</p>
+                      {swapFile && <div className="mt-4 flex items-center gap-2 bg-fuchsia-900/30 text-fuchsia-300 px-4 py-2 rounded-lg"><FileVideo size={16} />{swapFile.name}</div>}
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-medium text-slate-300 block mb-2">Genre cible</label>
+                      <select value={swapTargetGender} onChange={(e) => setSwapTargetGender(e.target.value as 'female' | 'male')} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white">
+                        <option value="female">Female</option>
+                        <option value="male">Male</option>
+                      </select>
+                    </div>
+
+                    <button onClick={handleGenderSwap} disabled={!swapFile || loading} className={`w-full mt-2 py-4 rounded-xl font-bold text-lg shadow-lg flex items-center justify-center gap-2 ${!swapFile || loading ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-gradient-to-r from-fuchsia-600 to-pink-600 hover:from-fuchsia-500 hover:to-pink-500 text-white transform hover:scale-[1.01] transition-all'}`}>
+                      {loading ? <>Traitement video...</> : <>Appliquer Gender Swap <Sparkles size={20} /></>}
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Résultats */}
               {result && (
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
@@ -270,6 +450,39 @@ function App() {
                       </div>
                     </div>
                   )}
+                </div>
+              )}
+
+              {generatedResult && (
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+                  <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2"><Sparkles size={20} /> Image generee</h2>
+                  <div className="bg-black/40 p-4 rounded-xl border border-slate-800 inline-block">
+                    <img src={`data:image/png;base64,${generatedResult.image_base64}`} alt="Portrait humain genere par IA" className="rounded-lg max-h-[420px] object-contain" />
+                  </div>
+                  <p className="text-xs text-slate-400 mt-4">Modele: {generatedResult.provider}</p>
+                  <p className="text-xs text-slate-500 mt-1 break-words">Prompt: {generatedResult.prompt}</p>
+                </div>
+              )}
+
+              {swapResult && (
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+                  <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2"><FileVideo size={20} /> Resultat Gender Swap</h2>
+                  <div className="text-sm text-slate-300 space-y-1 mb-4">
+                    <p>Genre cible: <span className="text-white font-semibold">{swapResult.target_gender}</span></p>
+                    <p>Frames traitees: <span className="text-white font-semibold">{swapResult.frames_processed}</span></p>
+                    <p>Visages detectes: <span className="text-white font-semibold">{swapResult.faces_detected_total}</span></p>
+                    {swapResult.engine && <p>Moteur: <span className="text-white font-semibold">{swapResult.engine}</span></p>}
+                    {swapResult.video_codec && <p>Codec video: <span className="text-white font-semibold">{swapResult.video_codec}</span></p>}
+                  </div>
+                  {swapResult.warnings && swapResult.warnings.length > 0 && (
+                    <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+                      {swapResult.warnings.join(", ")}
+                    </div>
+                  )}
+                  <video controls className="w-full max-h-[460px] rounded-xl border border-slate-700 bg-black" src={`http://127.0.0.1:8000${swapResult.output_video_url}`} />
+                  <a href={`http://127.0.0.1:8000${swapResult.output_video_url}`} target="_blank" rel="noreferrer" className="inline-flex mt-4 items-center gap-2 text-sm bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg border border-slate-700 transition">
+                    <Download size={16} /> Telecharger la video
+                  </a>
                 </div>
               )}
             </div>
