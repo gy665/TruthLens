@@ -76,3 +76,27 @@ npm run dev
 
 pytest tests/
 
+## StarGAN v2 pre-trained integration
+
+To enable true model-based face edit in `/api/v1/generate`, export a StarGAN v2 generator
+checkpoint to TorchScript and place it in `models_saved`.
+
+1) Clone StarGAN v2 locally
+```bash
+git clone https://github.com/clovaai/stargan-v2.git
+```
+
+2) Download a pre-trained generator checkpoint (`.pt` / `.pth`)
+
+3) Export for TruthLens
+```bash
+python scripts/export_stargan_to_torchscript.py \
+  --stargan-repo "C:\path\to\stargan-v2" \
+  --checkpoint "C:\path\to\stargan_generator.pth" \
+  --output "models_saved/stargan_v2_generator.ts"
+```
+
+4) Restart backend and verify startup log:
+- `✅ StarGAN v2 charge: ...models_saved/stargan_v2_generator.ts`
+
+If startup instead prints `⚠️ Poids StarGAN v2 absents...`, the file is missing or path is incorrect.

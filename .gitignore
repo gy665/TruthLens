@@ -9,6 +9,7 @@ __pycache__/
 # Données (TROP LOURD pour Git)
 data/
 mlruns/
+models_saved/*.ts
 
 # Fichiers de configuration sensibles
 .env
