@@ -1,0 +1,19 @@
+# Ignorer les données lourdes
+data/raw/
+data/processed/
+mlruns/
+models_saved/
+truthlens.db
+
+# Ignorer les environnements locaux
+venv/
+node_modules/
+__pycache__/
+.git/
+.vscode/
+.idea/
+
+# Ignorer les fichiers temporaires
+*.mp4
+*.jpg
+*.png

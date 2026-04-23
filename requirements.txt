@@ -1,29 +1,38 @@
-# --- Core Deep Learning (Cerveau) ---
+# --- Cœur IA (PyTorch) ---
+# Note : Pour votre RTX 5070, ces lignes installeront la version standard.
+# Voir la commande spéciale ci-dessous pour forcer le GPU.
 torch>=2.0.0
 torchvision>=0.15.0
-# Version bloquée pour éviter le crash "Numpy not available"
+# IMPÉRATIF : On bloque Numpy < 2.0 pour éviter le crash PyTorch
 numpy==1.26.4
 
-# --- Computer Vision (Yeux & Outils) ---
-# OpenCV sert à ouvrir les vidéos et sauvegarder les images
+# --- Vision & Traitement d'Images ---
+# Pour ouvrir les vidéos et gérer les fichiers
 opencv-python-headless==4.10.0.84
-# MTCNN (Détecteur de visage IA) a besoin de Pillow spécifique
+# Pour le détecteur de visage MTCNN (remplace MediaPipe)
 facenet-pytorch==2.6.0
 pillow==10.2.0
+# Pour charger EfficientNet
 timm>=0.9.0
 
-# --- API & Backend (Serveur) ---
+# --- Backend API ---
 fastapi>=0.100.0
 uvicorn>=0.23.0
 python-multipart>=0.0.6
 pydantic>=2.0.0
 
-# --- Features & Outils ---
-scikit-learn>=1.3.0  # Pour les métriques
-yt-dlp>=2023.0.0     # Pour télécharger YouTube/TikTok
+# --- Base de Données (Historique) ---
+sqlalchemy>=2.0.0
 
-# --- MLOps & Suivi ---
+# --- Outils Vidéo & Web (Téléchargement) ---
+yt-dlp>=2023.0.0
+
+# --- Data Science & Métriques ---
+scikit-learn>=1.3.0
+
+# --- MLOps & Monitoring ---
 mlflow>=2.5.0
+# Protobuf stable pour éviter les conflits
 protobuf>=3.20.0
 python-dotenv>=1.0.0
 

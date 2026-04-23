@@ -1,0 +1,24 @@
+version: '3.8'
+
+services:
+  # L'API Python
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./models_saved:/app/models_saved
+      - ./truthlens.db:/app/truthlens.db
+
+  # Le Site React
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "5173:80" # On branche le port 5173 de votre PC sur le port 80 du conteneur
+    depends_on:
+      - backend

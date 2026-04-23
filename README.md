@@ -31,6 +31,11 @@ Ce projet a été réalisé dans le cadre du module **Deep Learning - Terminale 
 *   **Design** : Tailwind CSS
 *   **Communication** : Axios
 
+
+### Datasets (kaggle)
+
+* https://www.kaggle.com/datasets/xhlulu/140k-real-and-fake-faces
+
 ## 🚀 Installation et Lancement
 
 ### Pré-requis
