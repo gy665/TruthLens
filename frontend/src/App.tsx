@@ -29,14 +29,15 @@ function App() {
 
   // --- ÉTATS NAVIGATION ---
   const [activeTab, setActiveTab] = useState('dashboard')
-  const [uploadMode, setUploadMode] = useState<'file' | 'url'>('file')
+  const [uploadMode, setUploadMode] = useState<'file' | 'image' | 'url'>('file')
 
   // --- ÉTATS ANALYSE ---
   const [file, setFile] = useState<File | null>(null)
+  const [imageFile, setImageFile] = useState<File | null>(null)
   const [urlInput, setUrlInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<AnalysisResult | null>(null)
-  
+
   // --- ÉTAT HISTORIQUE ---
   const [history, setHistory] = useState<HistoryItem[]>([])
 
@@ -74,6 +75,36 @@ function App() {
     }
   }
 
+  const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files && event.target.files[0]) {
+      setImageFile(event.target.files[0])
+      setResult(null)
+    }
+  }
+
+  const handleImageUpload = async () => {
+    if (!imageFile) return
+    setLoading(true)
+    setResult(null)
+    const formData = new FormData()
+    formData.append('file', imageFile)
+
+    try {
+      const response = await axios.post('http://127.0.0.1:8000/api/v1/predict-image', formData)
+      if (response.data.error) {
+        alert("⚠️ " + response.data.error)
+        setLoading(false)
+        return
+      }
+      setResult(response.data)
+    } catch (err) {
+      console.error(err)
+      alert("Erreur de connexion avec le serveur IA")
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const handleUpload = async () => {
     if (!file) return
     setLoading(true)
@@ -102,10 +133,10 @@ function App() {
     setLoading(true)
     setResult(null)
     try {
-      const response = await axios.post('http://127.0.0.1:8000/api/v1/predict-url', { url: urlInput }, {timeout: 300000 })
+      const response = await axios.post('http://127.0.0.1:8000/api/v1/predict-url', { url: urlInput }, { timeout: 300000 })
       if (response.data.error) {
-         alert(response.data.error)
-         return
+        alert(response.data.error)
+        return
       }
       setResult(response.data)
     } catch (err) {
@@ -149,7 +180,7 @@ function App() {
   // --- VUE PRINCIPALE ---
   return (
     <div className="flex min-h-screen bg-slate-950 text-slate-200 font-sans">
-      
+
       {/* SIDEBAR */}
       <aside className="w-64 bg-slate-900 border-r border-slate-800 flex flex-col fixed h-full">
         <div className="p-6 flex items-center gap-3">
@@ -172,13 +203,15 @@ function App() {
           <button onClick={() => setIsLoggedIn(false)} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-red-500/10 text-red-400 transition mb-4">
             <LogOut size={20} /> Déconnexion
           </button>
-          <div className="bg-slate-800/50 rounded-lg p-3 text-xs text-slate-500">
-            <p>Version 1.0.0</p>
-            <p className="mt-1 text-green-500">● Système en ligne</p>
+          <div className="text-slate-400 text-sm">
+            <FileVideo size={18} /> Vidéo
           </div>
         </div>
       </aside>
 
+      {/* MAIN CONTENT */}
+      
+      
       {/* MAIN CONTENT */}
       <main className="flex-1 p-8 ml-64">
         <header className="flex justify-between items-center mb-8">
@@ -199,47 +232,66 @@ function App() {
         {activeTab === 'dashboard' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 space-y-6">
-              
+
               {/* Boutons Bascule */}
-              <div className="flex bg-slate-900 p-1 rounded-xl border border-slate-800 mb-6">
-                  <button onClick={() => setUploadMode('file')} className={`flex-1 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-all ${uploadMode === 'file' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:bg-slate-800'}`}>
-                      <Upload size={18} /> Fichier Local
-                  </button>
-                  <button onClick={() => setUploadMode('url')} className={`flex-1 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-all ${uploadMode === 'url' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:bg-slate-800'}`}>
-                      <Globe size={18} /> Lien Web (URL)
-                  </button>
+              <div className="flex gap-2 bg-slate-900 p-1 rounded-xl border border-slate-800 mb-6">
+                <button onClick={() => setUploadMode('file')} className={`flex-1 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-all ${uploadMode === 'file' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:bg-slate-800'}`}>
+                  <FileVideo size={18} /> Vidéo
+                </button>
+                <button onClick={() => setUploadMode('image')} className={`flex-1 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-all ${uploadMode === 'image' ? 'bg-green-600 text-white shadow-lg' : 'text-slate-400 hover:bg-slate-800'}`}>
+                  <Upload size={18} /> Photo
+                </button>
+                <button onClick={() => setUploadMode('url')} className={`flex-1 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-all ${uploadMode === 'url' ? 'bg-purple-600 text-white shadow-lg' : 'text-slate-400 hover:bg-slate-800'}`}>
+                  <Globe size={18} /> Lien
+                </button>
               </div>
 
               {/* Mode Fichier */}
               {uploadMode === 'file' && (
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl animate-in fade-in zoom-in duration-300">
-                    <div className="border-2 border-dashed border-slate-700 rounded-xl p-10 flex flex-col items-center justify-center bg-slate-900/50 hover:bg-slate-800/50 transition cursor-pointer relative">
-                        <input type="file" accept=".mp4" onChange={handleFileChange} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-                        <Upload className="w-12 h-12 text-blue-500 mb-4" />
-                        <p className="text-lg font-medium text-white">Glissez votre vidéo ou cliquez ici</p>
-                        <p className="text-sm text-slate-500 mt-2">MP4 supporté (Max 50Mo)</p>
-                        {file && <div className="mt-4 flex items-center gap-2 bg-blue-900/30 text-blue-300 px-4 py-2 rounded-lg"><FileVideo size={16} />{file.name}</div>}
-                    </div>
-                    <button onClick={handleUpload} disabled={!file || loading} className={`w-full mt-6 py-4 rounded-xl font-bold text-lg shadow-lg flex items-center justify-center gap-2 ${!file || loading ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white transform hover:scale-[1.01] transition-all'}`}>
-                        {loading ? <>Analyse en cours...</> : <>Lancer l'Analyse <ShieldCheck size={20}/></>}
-                    </button>
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl animate-in fade-in zoom-in duration-300">
+                  <div className="border-2 border-dashed border-slate-700 rounded-xl p-10 flex flex-col items-center justify-center bg-slate-900/50 hover:bg-slate-800/50 transition cursor-pointer relative">
+                    <input type="file" accept=".mp4" onChange={handleFileChange} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                    <FileVideo className="w-12 h-12 text-blue-500 mb-4" />
+                    <p className="text-lg font-medium text-white">Glissez votre vidéo ou cliquez ici</p>
+                    <p className="text-sm text-slate-500 mt-2">MP4 supporté (Max 50Mo)</p>
+                    {file && <div className="mt-4 flex items-center gap-2 bg-blue-900/30 text-blue-300 px-4 py-2 rounded-lg"><FileVideo size={16} />{file.name}</div>}
                   </div>
+                  <button onClick={handleUpload} disabled={!file || loading} className={`w-full mt-6 py-4 rounded-xl font-bold text-lg shadow-lg flex items-center justify-center gap-2 ${!file || loading ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white transform hover:scale-[1.01] transition-all'}`}>
+                    {loading ? <>Analyse en cours...</> : <>Lancer l'Analyse <ShieldCheck size={20} /></>}
+                  </button>
+                </div>
+              )}
+
+              {/* Mode Photo */}
+              {uploadMode === 'image' && (
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl animate-in fade-in zoom-in duration-300">
+                  <div className="border-2 border-dashed border-slate-700 rounded-xl p-10 flex flex-col items-center justify-center bg-slate-900/50 hover:bg-slate-800/50 transition cursor-pointer relative">
+                    <input type="file" accept=".jpg,.jpeg,.png,.gif,.bmp" onChange={handleImageChange} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                    <Upload className="w-12 h-12 text-green-500 mb-4" />
+                    <p className="text-lg font-medium text-white">Glissez votre photo ou cliquez ici</p>
+                    <p className="text-sm text-slate-500 mt-2">JPG, PNG, GIF, BMP supportés (Max 10Mo)</p>
+                    {imageFile && <div className="mt-4 flex items-center gap-2 bg-green-900/30 text-green-300 px-4 py-2 rounded-lg"><Upload size={16} />{imageFile.name}</div>}
+                  </div>
+                  <button onClick={handleImageUpload} disabled={!imageFile || loading} className={`w-full mt-6 py-4 rounded-xl font-bold text-lg shadow-lg flex items-center justify-center gap-2 ${!imageFile || loading ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white transform hover:scale-[1.01] transition-all'}`}>
+                    {loading ? <>Analyse en cours...</> : <>Analyser la Photo <ShieldCheck size={20} /></>}
+                  </button>
+                </div>
               )}
 
               {/* Mode URL */}
               {uploadMode === 'url' && (
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl animate-in fade-in zoom-in duration-300">
-                      <div className="mb-6">
-                          <label className="block text-sm font-medium text-slate-300 mb-2">Lien de la vidéo (TikTok, Instagram, YouTube)</label>
-                          <div className="relative">
-                              <LinkIcon className="absolute left-4 top-4 text-slate-500" size={20} />
-                              <input type="text" placeholder="Collez le lien ici (https://...)" value={urlInput} onChange={(e) => setUrlInput(e.target.value)} className="w-full bg-slate-800 text-white pl-12 pr-4 py-4 rounded-xl border border-slate-700 focus:border-blue-500 outline-none transition-all placeholder:text-slate-600" />
-                          </div>
-                      </div>
-                      <button onClick={handleUrlAnalysis} disabled={!urlInput || loading} className={`w-full py-4 rounded-xl font-bold text-lg shadow-lg flex items-center justify-center gap-2 ${!urlInput || loading ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white transform hover:scale-[1.01] transition-all'}`}>
-                          {loading ? <>Téléchargement & Analyse...</> : <>Analyser le Lien <Globe size={20}/></>}
-                      </button>
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl animate-in fade-in zoom-in duration-300">
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-slate-300 mb-2">Lien de la vidéo (TikTok, Instagram, YouTube)</label>
+                    <div className="relative">
+                      <LinkIcon className="absolute left-4 top-4 text-slate-500" size={20} />
+                      <input type="text" placeholder="Collez le lien ici (https://...)" value={urlInput} onChange={(e) => setUrlInput(e.target.value)} className="w-full bg-slate-800 text-white pl-12 pr-4 py-4 rounded-xl border border-slate-700 focus:border-blue-500 outline-none transition-all placeholder:text-slate-600" />
+                    </div>
                   </div>
+                  <button onClick={handleUrlAnalysis} disabled={!urlInput || loading} className={`w-full py-4 rounded-xl font-bold text-lg shadow-lg flex items-center justify-center gap-2 ${!urlInput || loading ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white transform hover:scale-[1.01] transition-all'}`}>
+                    {loading ? <>Téléchargement & Analyse...</> : <>Analyser le Lien <Globe size={20} /></>}
+                  </button>
+                </div>
               )}
 
               {/* Résultats */}
@@ -265,8 +317,8 @@ function App() {
                     <div className="mt-8 pt-8 border-t border-slate-800">
                       <h3 className="text-lg font-semibold text-white mb-4">Preuve Visuelle (Grad-CAM)</h3>
                       <div className="bg-black/40 p-4 rounded-xl border border-slate-800 inline-block">
-                          <img src={`data:image/jpeg;base64,${result.heatmap_base64}`} alt="Preuve" className="rounded-lg max-h-64 object-contain" />
-                          <p className="text-xs text-center text-slate-500 mt-2">Les zones rouges indiquent les artefacts de manipulation détectés.</p>
+                        <img src={`data:image/jpeg;base64,${result.heatmap_base64}`} alt="Preuve" className="rounded-lg max-h-64 object-contain" />
+                        <p className="text-xs text-center text-slate-500 mt-2">Les zones rouges indiquent les artefacts de manipulation détectés.</p>
                       </div>
                     </div>
                   )}
@@ -313,14 +365,13 @@ function App() {
                         <td className="px-6 py-4 font-mono">#{item.id}</td>
                         <td className="px-6 py-4 truncate max-w-xs text-white" title={item.filename}>
                           <div className="flex items-center gap-2">
-                            {item.upload_type === 'url' ? <Globe size={14} className="text-purple-400"/> : <FileVideo size={14} className="text-blue-400"/>}
+                            {item.upload_type === 'url' ? <Globe size={14} className="text-purple-400" /> : <FileVideo size={14} className="text-blue-400" />}
                             {item.filename}
                           </div>
                         </td>
                         <td className="px-6 py-4">
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            item.is_fake ? 'bg-red-900/30 text-red-400 border border-red-500/30' : 'bg-green-900/30 text-green-400 border border-green-500/30'
-                          }`}>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${item.is_fake ? 'bg-red-900/30 text-red-400 border border-red-500/30' : 'bg-green-900/30 text-green-400 border border-green-500/30'
+                            }`}>
                             {item.is_fake ? 'FAKE' : 'REAL'} ({(item.is_fake ? item.fake_probability * 100 : (1 - item.fake_probability) * 100).toFixed(1)}%)
                           </span>
                         </td>

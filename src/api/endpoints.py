@@ -153,8 +153,8 @@ def analyze_images_in_folder(face_folder, original_filename):
             worst_score = score_real
             worst_img_tensor = images
             # Sécurité pour éviter index out of range
-            if i < len(dataset.face_paths):
-                worst_img_path = dataset.face_paths[i]
+            if i < len(dataset.image_paths):
+                worst_img_path = dataset.image_paths[i]
 
     # genraation de grad camm sur le pire visage
     heatmap_base64 = None
@@ -274,6 +274,88 @@ async def predict_video(file: UploadFile = File(...), db: Session = Depends(get_
     except: pass
 
     return result
+
+
+# --- ROUTE : ANALYSE D'IMAGE DIRECTE ---
+@router.post("/predict-image")
+async def predict_image(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    """
+    Reçoit une image de visage, l'analyse et renvoie la probabilité de Deepfake.
+    """
+    os.makedirs(RAW_DIR, exist_ok=True)
+    
+    # Vérifier le type de fichier
+    if not file.content_type.startswith('image/'):
+        raise HTTPException(status_code=400, detail="Le fichier doit être une image (JPG, PNG, etc.)")
+    
+    # Sauvegarder l'image temporairement
+    safe_filename = f"temp_image_{file.filename}"
+    temp_path = os.path.join(RAW_DIR, safe_filename)
+    
+    with open(temp_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    try:
+        # Charger et redimensionner l'image
+        from PIL import Image
+        import torchvision.transforms as transforms
+        
+        image = Image.open(temp_path).convert('RGB')
+        
+        # Appliquer les transformations (224x224 + normalisation ImageNet)
+        transform = transforms.Compose([
+            transforms.Resize((224, 224)),
+            transforms.ToTensor(),
+            transforms.Normalize(
+                mean=[0.485, 0.456, 0.406],
+                std=[0.229, 0.224, 0.225]
+            )
+        ])
+        
+        image_tensor = transform(image).unsqueeze(0).to(device)
+        image_tensor.requires_grad = True
+        
+        # Prédiction
+        with torch.no_grad():
+            output = model(image_tensor)
+            score_real = output.item()
+        
+        # Générer la heatmap GradCAM
+        heatmap_base64 = None
+        try:
+            heatmap = grad_cam.generate_heatmap(image_tensor)
+            final_img = overlay_heatmap(temp_path, heatmap)
+            if final_img is not None:
+                _, buffer = cv2.imencode('.jpg', final_img)
+                heatmap_base64 = base64.b64encode(buffer).decode('utf-8')
+        except Exception as e:
+            print(f"⚠️ Warning GradCAM: {e}")
+        
+        prob_fake = 1.0 - score_real
+        
+        # Sauvegarder en base de données
+        save_scan_to_db(db, file.filename, prob_fake, prob_fake > 0.5, "High", "image")
+        
+        result = {
+            "filename": file.filename,
+            "fake_probability": round(prob_fake, 4),
+            "is_fake": prob_fake > 0.5,
+            "confidence_level": "High",
+            "heatmap_base64": heatmap_base64
+        }
+        
+        return result
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erreur lors de l'analyse : {str(e)}")
+    
+    finally:
+        # Nettoyage
+        try:
+            os.remove(temp_path)
+        except:
+            pass
+
 
 # --- NOUVELLE ROUTE : HISTORIQUE ---
 @router.get("/history")
